@@ -1,65 +1,291 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useCallback } from "react";
+import type { UserProfile } from "@/lib/gemini";
+import type { JobListing, ApplySupport } from "@/lib/reportData";
+import StepIndicator from "@/components/StepIndicator";
+import SkillInputForm from "@/components/SkillInputForm";
+import JobSearchResults from "@/components/JobSearchResults";
+import JobDetail from "@/components/JobDetail";
+import ApplicationGuide from "@/components/ApplicationGuide";
+
+function LoadingScreen({ text }: { text: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-20 animate-fade-in">
+      <div className="flex gap-2 mb-6">
+        <div className="w-3 h-3 rounded-full bg-primary loading-dot" />
+        <div className="w-3 h-3 rounded-full bg-primary loading-dot" />
+        <div className="w-3 h-3 rounded-full bg-primary loading-dot" />
+      </div>
+      <p className="text-lg font-bold text-foreground mb-1">{text}</p>
+      <p className="text-sm text-muted">少々お待ちください...</p>
+    </div>
+  );
+}
 
 export default function Home() {
+  const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [jobs, setJobs] = useState<JobListing[]>([]);
+  const [searchSummary, setSearchSummary] = useState("");
+  const [tips, setTips] = useState<string[]>([]);
+  const [selectedJob, setSelectedJob] = useState<JobListing | null>(null);
+  const [applySupport, setApplySupport] = useState<ApplySupport | null>(null);
+
+  // STEP 1 → 2: Search jobs
+  const handleStep1Submit = useCallback(async (profile: UserProfile) => {
+    setUserProfile(profile);
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/research-jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(profile),
+      });
+
+      if (!res.ok) throw new Error("API error");
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+
+      setJobs(data.jobs || []);
+      setSearchSummary(data.searchSummary || "");
+      setTips(data.tips || []);
+      setStep(2);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "案件リサーチに失敗しました。もう一度お試しください。"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // STEP 2 → 3: Select a job
+  const handleSelectJob = useCallback((job: JobListing) => {
+    setSelectedJob(job);
+    setStep(3);
+  }, []);
+
+  // STEP 3 → 4: Generate apply support
+  const handleConfirmJob = useCallback(async () => {
+    if (!userProfile || !selectedJob) return;
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/apply-support", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile: userProfile, job: selectedJob }),
+      });
+
+      if (!res.ok) throw new Error("API error");
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+
+      setApplySupport(data.support);
+      setStep(4);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "応募サポートの生成に失敗しました。もう一度お試しください。"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [userProfile, selectedJob]);
+
+  // Back to job list from detail
+  const handleBackToList = useCallback(() => {
+    setSelectedJob(null);
+    setStep(2);
+  }, []);
+
+  const [downloading, setDownloading] = useState(false);
+
+  const handleDownload = useCallback(async () => {
+    if (!selectedJob || !applySupport || !userProfile) return;
+    setDownloading(true);
+    try {
+      const res = await fetch("/api/export-document", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          job: selectedJob,
+          support: applySupport,
+          userName: userProfile.name,
+        }),
+      });
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const cd = res.headers.get("Content-Disposition");
+      const filenameMatch = cd?.match(/filename="?([^"]+)"?/);
+      a.download = filenameMatch
+        ? decodeURIComponent(filenameMatch[1])
+        : `初案件サポート_${userProfile.name}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("ダウンロードに失敗しました。もう一度お試しください。");
+    } finally {
+      setDownloading(false);
+    }
+  }, [selectedJob, applySupport, userProfile]);
+
+  const handleStartOver = () => {
+    setStep(1);
+    setUserProfile(null);
+    setJobs([]);
+    setSearchSummary("");
+    setTips([]);
+    setSelectedJob(null);
+    setApplySupport(null);
+    setError(null);
+    setDownloading(false);
+  };
+
+  const loadingText = (() => {
+    if (step === 1) return "あなたに合った案件を探しています...";
+    if (step === 3) return "この案件への応募サポートを準備中...";
+    return "処理中...";
+  })();
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="sticky top-0 z-50 bg-surface/80 backdrop-blur-md border-b border-gray-100">
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 bg-gradient-to-br from-primary to-primary-dark rounded-lg flex items-center justify-center">
+              <svg
+                className="w-5 h-5 text-white"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M13 10V3L4 14h7v7l9-11h-7z"
+                />
+              </svg>
+            </div>
+            <div>
+              <h1 className="text-sm font-bold text-foreground leading-none">
+                初案件獲得サポート
+              </h1>
+              <p className="text-[10px] text-muted">by リモラボ</p>
+            </div>
+          </div>
+          {step > 1 && (
+            <button
+              onClick={handleStartOver}
+              className="text-xs text-muted hover:text-primary transition-colors"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              最初からやり直す
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Main */}
+      <main className="max-w-2xl mx-auto px-4 py-6">
+        <StepIndicator currentStep={step} />
+
+        {/* Error */}
+        {error && (
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 animate-fade-in">
+            <p className="font-bold mb-1">エラーが発生しました</p>
+            <p>{error}</p>
+            <button
+              onClick={() => setError(null)}
+              className="mt-2 text-xs text-red-500 underline"
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+              閉じる
+            </button>
+          </div>
+        )}
+
+        {/* Loading */}
+        {loading && <LoadingScreen text={loadingText} />}
+
+        {/* STEP 1: Skill Input */}
+        {!loading && step === 1 && (
+          <SkillInputForm onSubmit={handleStep1Submit} />
+        )}
+
+        {/* STEP 2: Job Search Results */}
+        {!loading && step === 2 && jobs.length > 0 && (
+          <JobSearchResults
+            jobs={jobs}
+            searchSummary={searchSummary}
+            tips={tips}
+            onSelectJob={handleSelectJob}
+          />
+        )}
+
+        {/* STEP 2: No matching jobs */}
+        {!loading && step === 2 && jobs.length === 0 && (
+          <div className="text-center py-12 animate-fade-in">
+            <div className="w-16 h-16 mx-auto mb-4 bg-amber-100 rounded-full flex items-center justify-center">
+              <svg className="w-8 h-8 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </div>
+            <h3 className="text-lg font-bold text-foreground mb-2">
+              スキルに合う案件が見つかりませんでした
+            </h3>
+            <p className="text-sm text-muted mb-2 leading-relaxed">
+              {searchSummary || "検索条件を変えて再度お試しください"}
+            </p>
+            <button
+              onClick={handleStartOver}
+              className="mt-4 px-6 py-2.5 rounded-xl bg-gradient-to-r from-primary to-primary-dark text-white text-sm font-bold hover:shadow-md transition-all"
+            >
+              スキルを変えて再検索
+            </button>
+          </div>
+        )}
+
+        {/* STEP 3: Job Detail */}
+        {!loading && step === 3 && selectedJob && (
+          <JobDetail
+            job={selectedJob}
+            onConfirm={handleConfirmJob}
+            onBack={handleBackToList}
+          />
+        )}
+
+        {/* STEP 4: Application Guide */}
+        {!loading && step === 4 && applySupport && selectedJob && (
+          <ApplicationGuide
+            support={applySupport}
+            job={selectedJob}
+            userName={userProfile?.name || ""}
+            onDownload={handleDownload}
+            downloading={downloading}
+          />
+        )}
       </main>
+
+      {/* Footer */}
+      <footer className="text-center py-8 text-xs text-muted">
+        <p>Powered by リモラボ × Gemini AI</p>
+      </footer>
     </div>
   );
 }

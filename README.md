@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# リモラボ 初案件獲得サポートツール
 
-## Getting Started
+コーチング面談で使う、初めての在宅ワーク案件応募を超時短で完了させるWebアプリです。
 
-First, run the development server:
+## 目的
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+1. 案件応募のハードルを極限まで下げる
+2. 怪しい案件に引っかからないようにする
+3. 初案件を獲得して「自分にもできた」と自信を持ってもらう
+
+## 使い方
+
+### STEP 1: スキル・経歴入力
+コーチと一緒に、できること・使えるツール・経験を入力します。
+
+### STEP 2: 案件リサーチ
+AIがGoogle検索を使って、初心者向けの実案件をリアルタイムで探してきます。
+各案件には単価評価・初心者おすすめ度・コメントが付きます。
+怪しい案件は自動的に除外されます。
+
+### STEP 3: 案件を選ぶ
+コーチと一覧を見ながら「これなら応募できそう」を一緒に選びます。
+
+### STEP 4: 応募サポート
+選んだ案件に特化した応募メッセージ、チャットの送り方、面談準備が生成されます。
+
+## セットアップ
+
+### 1. Gemini API キーの取得
+
+1. [Google AI Studio](https://aistudio.google.com/) にアクセス
+2. APIキーを作成
+3. `.env.local` ファイルのキーを設定：
+
+```
+GEMINI_API_KEY=あなたのAPIキー
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. 起動
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cd remolab-job-tool
+npm install
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+ブラウザで http://localhost:3000 を開きます。
 
-## Learn More
+## 技術スタック
 
-To learn more about Next.js, take a look at the following resources:
+- Next.js 16 (App Router)
+- Tailwind CSS v4
+- Google Gemini API (gemini-2.0-flash + Google Search grounding)
+- TypeScript
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## データ活用
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+リモラボの初案件分析レポート（2,622件の実績データ）をAIプロンプトに組み込み、
+単価の適正評価・おすすめ案件タイプの判定に活用しています。
