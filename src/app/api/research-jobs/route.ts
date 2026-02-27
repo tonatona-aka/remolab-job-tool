@@ -93,6 +93,26 @@ function detectPlatform(url: string): string {
   return "不明";
 }
 
+/** スクレイピング不可（botブロック等）の場合、リンクのみの案件として表示するためのスタブ */
+function createStubJob(url: string): ScrapedJob {
+  const platform = detectPlatform(url);
+  const idMatch = url.match(/\/(\d+)\/?$/);
+  const shortId = idMatch ? idMatch[1] : "";
+  return {
+    url,
+    title: `${platform}の案件${shortId ? ` (ID:${shortId})` : ""}`,
+    platform,
+    price: "詳細はリンク先でご確認ください",
+    description: "サーバーからページを取得できないため、内容は表示できません。下のリンクから直接サイトでご確認ください。",
+    requirements: "",
+    clientInfo: "",
+  };
+}
+
+function isCrowdWorksOrLancers(url: string): boolean {
+  return url.includes("crowdworks.jp") || url.includes("lancers.jp");
+}
+
 function isExpiredOrInvalid(html: string): boolean {
   const expiredPatterns = [
     "この仕事は既に終了しています",
@@ -513,22 +533,31 @@ JSON形式で出力: {"urls":["URL1","URL2",...]}`;
       const batchResults = await Promise.all(
         batch.map(async (url) => {
           const result = await fetchAndScrape(url);
-          console.log(
-            `  ${result ? "OK" : "NG"}: ${url}${result ? ` → ${result.title.slice(0, 40)}...` : ""}`
-          );
-          return result;
+          if (result) {
+            console.log(`  OK: ${url} → ${result.title.slice(0, 40)}...`);
+            return result;
+          }
+          if (isCrowdWorksOrLancers(url)) {
+            console.log(`  STUB: ${url} (スクレイピング不可のためリンクのみ)`);
+            return createStubJob(url);
+          }
+          console.log(`  NG: ${url}`);
+          return null;
         })
       );
       allResults.push(...batchResults);
 
       const validSoFar = allResults.filter((r) => r !== null).length;
-      if (validSoFar >= 10) break;
+      if (validSoFar >= 15) break;
     }
 
     const scrapedJobs = allResults.filter(
       (r): r is ScrapedJob => r !== null
     );
-    console.log(`STEP 2 done: ${scrapedJobs.length} valid jobs scraped`);
+    const stubCount = scrapedJobs.filter((j) =>
+      j.description.includes("サーバーからページを取得できません")
+    ).length;
+    console.log(`STEP 2 done: ${scrapedJobs.length} jobs (うちリンクのみ: ${stubCount}件)`);
 
     if (scrapedJobs.length === 0) {
       return NextResponse.json({
@@ -602,6 +631,7 @@ ${SUSPICIOUS_JOB_CRITERIA}
 ${jobSummaries}
 
 【評価ルール】
+- 「サーバーからページを取得できません」とある案件はクラウドワークス・ランサーズのリンクのみ表示。contentは「リンク先で詳細を確認してください」、beginnerRatingは3、priceEvaluationは「適正」にすること
 - 怪しい案件の判定基準に該当するものはisSuspicious: trueにすること
 - テスト案件で1,000円など極端に安いものは要注意とすること
 - テキスト内に**や*のマークダウン記号は使わないこと
@@ -648,14 +678,19 @@ ${jobSummaries}
     type PriceEval = "適正" | "安め" | "高め" | "要注意";
     const validPriceEvals: PriceEval[] = ["適正", "安め", "高め", "要注意"];
 
+    const isStubJob = (j: ScrapedJob) =>
+      j.description.includes("サーバーからページを取得できません");
+
     const jobs: JobListing[] = scrapedJobs.map((scraped, i) => {
       const evaluation = evaluations.find((e) => e.index === i + 1) || {
         priceEvaluation: "適正",
-        jobType: "",
+        jobType: scraped.platform,
         beginnerRating: 3,
         comment: "案件の詳細はページをご確認ください",
         isSuspicious: false,
       };
+
+      const stub = isStubJob(scraped);
 
       return {
         id: String(i + 1),
@@ -668,12 +703,18 @@ ${jobSummaries}
           : (validPriceEvals.includes(evaluation.priceEvaluation as PriceEval)
               ? (evaluation.priceEvaluation as PriceEval)
               : "適正"),
-        jobType: evaluation.jobType,
+        jobType: evaluation.jobType || scraped.platform,
         description: scraped.description || "詳細は案件ページをご確認ください",
-        beginnerRating: evaluation.isSuspicious ? 1 : evaluation.beginnerRating,
+        beginnerRating: stub
+          ? 3
+          : evaluation.isSuspicious
+            ? 1
+            : evaluation.beginnerRating,
         comment: evaluation.isSuspicious
           ? "この案件は注意が必要です。コーチに相談してください"
-          : evaluation.comment,
+          : stub
+            ? "リンク先で詳細を確認してください"
+            : evaluation.comment,
         requirements: scraped.requirements,
         clientInfo: scraped.clientInfo,
       };
