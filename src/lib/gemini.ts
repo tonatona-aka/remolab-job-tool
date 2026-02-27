@@ -103,7 +103,7 @@ export function extractJSON(text: string): unknown {
   }
 
   // Try extracting URLs directly from text as fallback
-  const urlMatches = cleaned.match(/https:\/\/(?:crowdworks\.jp\/public\/jobs\/\d+|www\.lancers\.jp\/work\/detail\/\d+|coconala\.com\/services\/\d+)/g);
+  const urlMatches = cleaned.match(/https:\/\/(?:crowdworks\.jp\/public\/jobs\/\d+|www\.lancers\.jp\/work\/detail\/\d+|coconala\.com\/(?:requests|services)\/\d+)/g);
   if (urlMatches && urlMatches.length > 0) {
     console.log(`extractJSON: Fell back to regex URL extraction, found ${urlMatches.length} URLs`);
     return { urls: [...new Set(urlMatches)] };
@@ -116,11 +116,17 @@ export function extractJSON(text: string): unknown {
 
 export interface UserProfile {
   name: string;
+  experienceLevel: string;
   skills: string[];
+  abilities: string[];
+  challengeAreas: string[];
   tools: string[];
+  experienceGenres: string[];
+  workTasks: string[];
   experience: string;
+  personality: string[];
+  strengths: string[];
   monthlyHours: string;
   desiredIncome: string;
   selfPR: string;
-  isFirstJob: boolean;
 }

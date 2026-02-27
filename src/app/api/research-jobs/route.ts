@@ -259,6 +259,41 @@ async function fetchAndScrape(url: string): Promise<ScrapedJob | null> {
   }
 }
 
+async function scrapeCrowdWorksSearch(keywords: string[]): Promise<string[]> {
+  const urls: string[] = [];
+  const searchQueries = [
+    ...keywords.slice(0, 3),
+    ...keywords.slice(0, 2).map((kw) => `${kw} 初心者`),
+  ];
+  const seen = new Set<string>();
+
+  for (const query of searchQueries) {
+    if (urls.length >= 30) break;
+    try {
+      const searchUrl = `https://crowdworks.jp/public/jobs/search?keep_search_criteria=true&order=new&hide_expired=true&search%5Bkeywords%5D=${encodeURIComponent(query)}`;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      const res = await fetch(searchUrl, {
+        headers: FETCH_HEADERS,
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      if (res.ok) {
+        const html = await res.text();
+        const matches = html.match(/\/public\/jobs\/\d+/g) || [];
+        for (const m of matches) {
+          if (seen.has(m)) continue;
+          seen.add(m);
+          urls.push(`https://crowdworks.jp${m}`);
+        }
+      }
+    } catch { /* ignore */ }
+  }
+
+  return urls;
+}
+
 async function scrapeLancersSearch(keywords: string[]): Promise<string[]> {
   const urls: string[] = [];
   const searchQueries = [
@@ -383,35 +418,39 @@ export async function POST(req: NextRequest) {
       }
     };
 
-    // STEP 1a: ランサーズ・ココナラを直接スクレイピング（メイン手段）
-    console.log("STEP 1a: Scraping Lancers & Coconala search pages...");
-    const [lancersUrls, coconalaUrls] = await Promise.all([
+    // STEP 1a: 3サイトの検索ページを直接スクレイピング
+    console.log("STEP 1a: Scraping CrowdWorks, Lancers & Coconala search pages...");
+    const [crowdWorksUrls, lancersUrls, coconalaUrls] = await Promise.all([
+      scrapeCrowdWorksSearch(searchKeywords),
       scrapeLancersSearch(searchKeywords),
       scrapeCoconalaSearch(searchKeywords),
     ]);
+    console.log(`  CrowdWorks: ${crowdWorksUrls.length} URLs`);
     console.log(`  Lancers: ${lancersUrls.length} URLs`);
     console.log(`  Coconala: ${coconalaUrls.length} URLs`);
 
-    const maxLancers = Math.min(lancersUrls.length, 15);
-    const maxCoconala = Math.min(coconalaUrls.length, 10);
-    let li = 0, ci = 0;
-    while (li < maxLancers || ci < maxCoconala) {
-      if (li < maxLancers) addUrls([lancersUrls[li++]]);
-      if (li < maxLancers) addUrls([lancersUrls[li++]]);
-      if (ci < maxCoconala) addUrls([coconalaUrls[ci++]]);
-    }
+    // STEP 1b: クラウドワークス・ランサーズが取得できなかった場合、AI検索で補完
+    const needCW = crowdWorksUrls.length < 3;
+    const needLancers = lancersUrls.length < 3;
 
-    // STEP 1b: AI検索（CrowdWorks中心の補助検索、直接スクレイピングできないため）
-    if (uniqueUrls.length < 20) {
-      console.log("STEP 1b: AI searching for CrowdWorks URLs...");
+    if (needCW || needLancers) {
+      const missingSites: string[] = [];
+      if (needCW) missingSites.push("クラウドワークス (site:crowdworks.jp/public/jobs)");
+      if (needLancers) missingSites.push("ランサーズ (site:www.lancers.jp/work/detail)");
+
+      console.log(`STEP 1b: AI search for ${missingSites.join(", ")}...`);
       try {
-        const searchPrompt = `Google検索を使って、クラウドワークスで今募集中の「${mainSkill}」関連の初心者歓迎の案件ページURLを10件以上探してください。
-検索クエリ例:
-site:crowdworks.jp/public/jobs ${mainSkill} 初心者
-site:crowdworks.jp/public/jobs ${searchKeywords[1] || mainSkill}
+        const searchPrompt = `Google検索を使って、以下のサイトで今募集中の「${mainSkill}」関連の案件ページURLをできるだけ多く探してください。
 
-URLの形式は https://crowdworks.jp/public/jobs/数字 のみです。
-検索結果URLやカテゴリページのURLは絶対に含めないでください。
+対象サイト:
+${needCW ? `- クラウドワークス: 検索クエリ「site:crowdworks.jp/public/jobs ${mainSkill}」「site:crowdworks.jp/public/jobs ${searchKeywords[1] || mainSkill} 初心者」` : ""}
+${needLancers ? `- ランサーズ: 検索クエリ「site:www.lancers.jp/work/detail ${mainSkill}」「site:www.lancers.jp/work/detail ${searchKeywords[1] || mainSkill}」` : ""}
+
+URLの形式:
+- https://crowdworks.jp/public/jobs/数字
+- https://www.lancers.jp/work/detail/数字
+検索結果ページやカテゴリページのURLは絶対に含めないでください。
+個別の案件ページURLのみ出力してください。
 
 JSON形式で出力: {"urls":["URL1","URL2",...]}`;
 
@@ -426,12 +465,25 @@ JSON形式で出力: {"urls":["URL1","URL2",...]}`;
           parsed = extractUrlsFromResponse(searchResult);
         }
 
-        const cwUrls = parsed.filter((u) => u.includes("crowdworks.jp"));
-        console.log(`  Extracted ${cwUrls.length} CrowdWorks URLs from AI`);
-        addUrls(cwUrls.slice(0, 15));
+        const aiCW = parsed.filter(u => u.includes("crowdworks.jp"));
+        const aiLancers = parsed.filter(u => u.includes("lancers.jp"));
+        console.log(`  AI found: CrowdWorks ${aiCW.length}, Lancers ${aiLancers.length}`);
+
+        if (needCW) crowdWorksUrls.push(...aiCW);
+        if (needLancers) lancersUrls.push(...aiLancers);
       } catch (err) {
         console.log(`  AI search failed (non-critical): ${err instanceof Error ? err.message : "unknown"}`);
       }
+    }
+
+    const maxCW = Math.min(crowdWorksUrls.length, 10);
+    const maxLancers = Math.min(lancersUrls.length, 10);
+    const maxCoconala = Math.min(coconalaUrls.length, 10);
+    let cwi = 0, li = 0, ci = 0;
+    while (cwi < maxCW || li < maxLancers || ci < maxCoconala) {
+      if (cwi < maxCW) addUrls([crowdWorksUrls[cwi++]]);
+      if (li < maxLancers) addUrls([lancersUrls[li++]]);
+      if (ci < maxCoconala) addUrls([coconalaUrls[ci++]]);
     }
 
     console.log(`STEP 1 done: ${uniqueUrls.length} total unique URLs`);
@@ -518,13 +570,28 @@ JSON形式で出力: {"urls":["URL1","URL2",...]}`;
         )
         .join("\n\n");
 
-      const evalPrompt = `あなたは在宅ワーク初心者のコーチです。
+      const experienceLevelLabel = {
+        first: "初めての案件応募",
+        few: "2〜3件の案件経験あり",
+        experienced: "5件以上の案件経験あり",
+        "level-up": "単価・スキルアップを目指している",
+      }[profile.experienceLevel] || "不明";
+
+      const evalPrompt = `あなたは在宅ワークのコーチです。
 以下は実際に${TODAY}時点で募集中の案件です。
-ユーザーのスキルと照らし合わせて、各案件を初心者目線で評価してください。
+ユーザーのスキル・経験レベルと照らし合わせて、各案件を評価してください。
 
 【ユーザー情報】
-- スキル: ${profile.skills.join("、")}
-- 経験: ${profile.experience || "在宅ワーク未経験"}
+- 経験レベル: ${experienceLevelLabel}
+- 興味のある仕事ジャンル: ${profile.skills.join("、")}
+- できること: ${profile.abilities?.join("、") || "未入力"}
+- 挑戦したい分野: ${profile.challengeAreas?.join("、") || "未入力"}
+- 使えるツール: ${profile.tools?.join("、") || "未入力"}
+- 過去の経験ジャンル: ${profile.experienceGenres?.join("、") || "未入力"}
+- 経験した業務: ${profile.workTasks?.join("、") || "未入力"}
+- 経歴詳細: ${profile.experience || "未入力"}
+- パーソナリティ: ${profile.personality?.join("、") || "未入力"}
+- 強み: ${profile.strengths?.join("、") || "未入力"}
 - 目標月収: ${profile.desiredIncome}
 
 ${REPORT_CONTEXT}
@@ -537,10 +604,16 @@ ${jobSummaries}
 【評価ルール】
 - 怪しい案件の判定基準に該当するものはisSuspicious: trueにすること
 - テスト案件で1,000円など極端に安いものは要注意とすること
-- 初心者が安心して応募できる案件を高評価にすること
 - テキスト内に**や*のマークダウン記号は使わないこと
-- ユーザーのスキルと明らかに合わない案件（例：プログラミング・コーディング・API開発・システム開発など、ユーザーが持っていない専門技術を必要とする案件）はbeginnerRatingを1にすること
+- ユーザーのスキル（興味のある仕事ジャンル、できること、使えるツール）と明らかに合わない案件はbeginnerRatingを1にすること
 - スキル適合度が最も重要な評価基準である。ユーザーの持つスキルで対応できない案件は、たとえ報酬が良くても低評価にすること
+- ユーザーの「経験レベル」に応じた案件選定を行うこと:
+  - 初めての案件応募 → 低単価でも実績になる案件、参入障壁の低い案件を高評価に
+  - 2〜3件の経験あり → やや難度が上がるが成長につながる案件も推薦
+  - 5件以上の経験あり → 中〜高単価の案件、継続案件を積極的に推薦
+  - 単価・スキルアップ → 高単価案件、専門性が求められる案件を推薦
+- ユーザーの「できること」「過去の経験」に合致する案件は高評価にすること
+- ユーザーの「挑戦したい分野」に合致する案件もポジティブに評価すること
 
 以下のJSON形式で出力（JSONのみ）:
 {

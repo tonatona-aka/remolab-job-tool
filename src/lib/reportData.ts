@@ -90,6 +90,13 @@ export interface ApplySupport {
   finalChecklist: string[];
 }
 
+export const EXPERIENCE_LEVEL_OPTIONS = [
+  { value: "first", label: "初めての案件応募", description: "まだ案件を受けたことがない" },
+  { value: "few", label: "2〜3件の経験あり", description: "少し案件に慣れてきた段階" },
+  { value: "experienced", label: "5件以上の経験あり", description: "ある程度経験を積んでいる" },
+  { value: "level-up", label: "単価・スキルアップしたい", description: "継続案件があり次のステップへ進みたい" },
+] as const;
+
 export const SKILL_OPTIONS = [
   "Instagram運用（投稿作成・ストーリーズ・リール）",
   "その他SNS運用（X・TikTok・YouTube）",
@@ -108,6 +115,38 @@ export const SKILL_OPTIONS = [
   "広告運用（SNS広告・リスティング）",
 ] as const;
 
+export const ABILITY_OPTIONS = [
+  "文章を書く・編集する",
+  "SNS投稿文やキャプションを考える",
+  "画像・バナーをデザインする",
+  "データを入力・整理する",
+  "リサーチ・情報収集をする",
+  "スケジュール・タスクを管理する",
+  "メール・チャットで丁寧に対応する",
+  "動画を撮影・編集する",
+  "企画書・提案資料を作る",
+  "Webサイトを更新・管理する",
+  "商品登録・在庫管理をする",
+  "お客様対応・サポートをする",
+  "翻訳・英語対応をする",
+  "広告の設定・分析をする",
+  "SNSの分析・改善提案をする",
+  "議事録・レポートを作成する",
+] as const;
+
+export const CHALLENGE_AREA_OPTIONS = [
+  "Instagram運用を本格的にやりたい",
+  "デザインスキルを活かしたい",
+  "ライティングを仕事にしたい",
+  "動画編集の仕事をしたい",
+  "オンライン秘書として活動したい",
+  "ECサイト運営に関わりたい",
+  "Web制作の仕事をしたい",
+  "マーケティング・広告運用をしたい",
+  "SNS全般を幅広くやりたい",
+  "LINE構築・運用をやりたい",
+] as const;
+
 export const TOOL_OPTIONS = [
   "Canva",
   "Instagram",
@@ -122,4 +161,58 @@ export const TOOL_OPTIONS = [
   "Figma",
   "ChatGPT / AI",
   "LINE / Lステップ",
+] as const;
+
+export const EXPERIENCE_GENRE_OPTIONS = [
+  "接客・販売",
+  "事務・経理・総務",
+  "営業・企画",
+  "教育・講師・保育",
+  "医療・福祉・介護",
+  "IT・Web・エンジニア",
+  "クリエイティブ（デザイン・映像）",
+  "飲食・調理",
+  "美容・ファッション",
+  "子育て・家事（専業主婦）",
+  "学生",
+  "フリーランス・副業経験あり",
+] as const;
+
+export const WORK_TASK_OPTIONS = [
+  "接客・お客様対応",
+  "電話・メール対応",
+  "データ入力・書類作成",
+  "スケジュール調整・管理",
+  "SNS・ブログの運営",
+  "チラシ・POP・販促物の作成",
+  "プレゼン・提案",
+  "後輩・部下の指導",
+  "在庫管理・発注業務",
+  "企画・イベント運営",
+  "翻訳・通訳",
+  "経理・簿記業務",
+] as const;
+
+export const PERSONALITY_OPTIONS = [
+  "コツコツ丁寧に進めるタイプ",
+  "スピード重視で効率よく動くタイプ",
+  "コミュニケーションが好きなタイプ",
+  "自分から提案・改善するタイプ",
+  "指示を正確にこなすタイプ",
+  "新しいことを学ぶのが好きなタイプ",
+  "マルチタスクが得意なタイプ",
+  "一つのことに集中するタイプ",
+] as const;
+
+export const STRENGTH_OPTIONS = [
+  "丁寧な仕事ができる",
+  "レスポンスが早い",
+  "納期を必ず守る",
+  "相手の意図を汲み取れる",
+  "細かいミスに気づける",
+  "柔軟に対応できる",
+  "報連相を欠かさない",
+  "長期間コツコツ続けられる",
+  "新しいツールをすぐ覚えられる",
+  "責任感が強い",
 ] as const;
