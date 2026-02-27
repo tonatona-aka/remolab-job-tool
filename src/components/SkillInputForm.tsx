@@ -46,7 +46,7 @@ function SectionHeader({
   return (
     <div className="pt-6 first:pt-0">
       <div className="flex items-center gap-2.5 mb-1">
-        <span className="w-6 h-6 bg-gradient-to-br from-primary to-primary-dark text-white rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0">
+        <span className="w-6 h-6 bg-primary text-white rounded-lg flex items-center justify-center text-xs font-bold flex-shrink-0">
           {number}
         </span>
         <h3 className="text-sm font-bold text-foreground">
@@ -81,8 +81,8 @@ function ChipGroup({
       : "bg-accent text-white shadow-md shadow-accent/20";
   const inactiveClass =
     color === "primary"
-      ? "bg-white text-muted border border-gray-200 hover:border-primary-light hover:text-primary"
-      : "bg-white text-muted border border-gray-200 hover:border-accent hover:text-accent";
+      ? "bg-surface text-muted border border-border hover:border-primary/40 hover:text-primary"
+      : "bg-surface text-muted border border-border hover:border-accent/50 hover:text-accent";
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -154,13 +154,13 @@ export default function SkillInputForm({ onSubmit }: SkillInputFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-8 animate-fade-in">
       {/* Coach guidance */}
-      <div className="bg-gradient-to-r from-primary/5 to-accent/5 rounded-2xl border border-primary/10 p-5">
-        <p className="text-sm font-bold text-foreground mb-1">
+      <div className="bg-primary/[0.04] rounded-2xl border border-primary/10 p-5 animate-fade-in">
+        <p className="text-sm font-bold text-foreground tracking-tight mb-1">
           コーチと一緒に入力しましょう
         </p>
         <p className="text-xs text-muted leading-relaxed">
           あなたのことを教えていただくほど、ぴったりの案件と応募文を提案できます。
-          完璧じゃなくて大丈夫！今の自分を素直に入力してください。
+          完璧じゃなくて大丈夫。今の自分を素直に入力してください。
         </p>
       </div>
 
@@ -183,7 +183,7 @@ export default function SkillInputForm({ onSubmit }: SkillInputFormProps) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="例：あつこ"
-            className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition"
+            className="w-full px-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
           />
         </div>
 
@@ -198,10 +198,10 @@ export default function SkillInputForm({ onSubmit }: SkillInputFormProps) {
                 key={option.value}
                 type="button"
                 onClick={() => setExperienceLevel(option.value)}
-                className={`p-3.5 rounded-xl border-2 text-left transition-all duration-200 ${
+                className={`p-3.5 rounded-xl border text-left transition-all duration-200 ${
                   experienceLevel === option.value
-                    ? "border-primary bg-primary/5 shadow-sm"
-                    : "border-gray-200 hover:border-primary-light"
+                    ? "border-primary bg-primary/[0.06] shadow-sm"
+                    : "border-border bg-surface hover:border-primary/30"
                 }`}
               >
                 <p
@@ -223,7 +223,7 @@ export default function SkillInputForm({ onSubmit }: SkillInputFormProps) {
       </div>
 
       {/* ───── SECTION 2: スキル・できること ───── */}
-      <div className="space-y-5 border-t border-gray-100 pt-2">
+      <div className="space-y-5 border-t border-border-light pt-2">
         <SectionHeader
           number={2}
           title="スキル・できること"
@@ -295,7 +295,7 @@ export default function SkillInputForm({ onSubmit }: SkillInputFormProps) {
       </div>
 
       {/* ───── SECTION 3: 経歴・バックグラウンド ───── */}
-      <div className="space-y-5 border-t border-gray-100 pt-2">
+      <div className="space-y-5 border-t border-border-light pt-2">
         <SectionHeader
           number={3}
           title="経歴・バックグラウンド"
@@ -344,13 +344,13 @@ export default function SkillInputForm({ onSubmit }: SkillInputFormProps) {
             onChange={(e) => setExperience(e.target.value)}
             placeholder="例：アパレル販売3年、Canvaで友人のSNS画像を作った、リモラボで動画編集を学習中"
             rows={2}
-            className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition resize-none text-sm"
+            className="w-full px-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition resize-none text-sm"
           />
         </div>
       </div>
 
       {/* ───── SECTION 4: あなたの特徴 ───── */}
-      <div className="space-y-5 border-t border-gray-100 pt-2">
+      <div className="space-y-5 border-t border-border-light pt-2">
         <SectionHeader
           number={4}
           title="あなたの特徴"
@@ -386,7 +386,7 @@ export default function SkillInputForm({ onSubmit }: SkillInputFormProps) {
       </div>
 
       {/* ───── SECTION 5: 希望条件 ───── */}
-      <div className="space-y-5 border-t border-gray-100 pt-2">
+      <div className="space-y-5 border-t border-border-light pt-2">
         <SectionHeader
           number={5}
           title="希望条件"
@@ -402,7 +402,7 @@ export default function SkillInputForm({ onSubmit }: SkillInputFormProps) {
             <select
               value={monthlyHours}
               onChange={(e) => setMonthlyHours(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition appearance-none text-sm"
+              className="w-full px-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition appearance-none text-sm"
             >
               <option value="">選択してください</option>
               {HOURS_OPTIONS.map((h) => (
@@ -419,7 +419,7 @@ export default function SkillInputForm({ onSubmit }: SkillInputFormProps) {
             <select
               value={desiredIncome}
               onChange={(e) => setDesiredIncome(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition appearance-none text-sm"
+              className="w-full px-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition appearance-none text-sm"
             >
               <option value="">選択してください</option>
               {INCOME_OPTIONS.map((i) => (
@@ -441,7 +441,7 @@ export default function SkillInputForm({ onSubmit }: SkillInputFormProps) {
             onChange={(e) => setSelfPR(e.target.value)}
             placeholder="例：コツコツ取り組むのが得意です、子育て中ですがスキマ時間を活用して頑張ります"
             rows={2}
-            className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition resize-none text-sm"
+            className="w-full px-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition resize-none text-sm"
           />
         </div>
       </div>
@@ -450,10 +450,10 @@ export default function SkillInputForm({ onSubmit }: SkillInputFormProps) {
       <button
         type="submit"
         disabled={!isValid}
-        className={`w-full py-4 rounded-2xl text-white font-bold text-lg transition-all duration-300 ${
+        className={`w-full py-4 rounded-2xl font-bold text-lg transition-all duration-300 ${
           isValid
-            ? "bg-gradient-to-r from-primary to-primary-dark hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-0.5 active:translate-y-0"
-            : "bg-gray-300 cursor-not-allowed"
+            ? "bg-primary text-white hover:bg-primary-light shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/25 hover:-translate-y-0.5 active:translate-y-0"
+            : "bg-border text-muted cursor-not-allowed"
         }`}
       >
         案件を探してもらう →

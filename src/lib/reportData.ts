@@ -78,7 +78,10 @@ export interface ApplySupport {
   applicationMessage: string;
   profileAdvice: string[];
   chatTips: {
-    firstMessage: string;
+    messageOnApply: string;
+    messageOnQuestion: string;
+    messageAfterInterview: string;
+    messageOnHired: string;
     replyTips: string[];
     ngExamples: string[];
   };

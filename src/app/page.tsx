@@ -11,14 +11,14 @@ import ApplicationGuide from "@/components/ApplicationGuide";
 
 function LoadingScreen({ text }: { text: string }) {
   return (
-    <div className="flex flex-col items-center justify-center py-20 animate-fade-in">
+    <div className="flex flex-col items-center justify-center py-24 animate-fade-in">
       <div className="flex gap-2 mb-6">
-        <div className="w-3 h-3 rounded-full bg-primary loading-dot" />
-        <div className="w-3 h-3 rounded-full bg-primary loading-dot" />
-        <div className="w-3 h-3 rounded-full bg-primary loading-dot" />
+        <div className="w-2.5 h-2.5 rounded-full bg-primary loading-dot" />
+        <div className="w-2.5 h-2.5 rounded-full bg-primary loading-dot" />
+        <div className="w-2.5 h-2.5 rounded-full bg-primary loading-dot" />
       </div>
-      <p className="text-lg font-bold text-foreground mb-1">{text}</p>
-      <p className="text-sm text-muted">少々お待ちください...</p>
+      <p className="text-base font-bold text-foreground tracking-tight mb-1">{text}</p>
+      <p className="text-sm text-muted">少々お待ちください</p>
     </div>
   );
 }
@@ -122,6 +122,7 @@ export default function Home() {
           job: selectedJob,
           support: applySupport,
           userName: userProfile.name,
+          allJobs: jobs.map((j) => ({ title: j.title, url: j.url })),
         }),
       });
       if (!res.ok) throw new Error("Download failed");
@@ -143,7 +144,7 @@ export default function Home() {
     } finally {
       setDownloading(false);
     }
-  }, [selectedJob, applySupport, userProfile]);
+  }, [selectedJob, applySupport, userProfile, jobs]);
 
   const handleStartOver = () => {
     setStep(1);
@@ -164,37 +165,35 @@ export default function Home() {
   })();
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen relative z-10">
       {/* Header */}
-      <header className="sticky top-0 z-50 bg-surface/80 backdrop-blur-md border-b border-gray-100">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-gradient-to-br from-primary to-primary-dark rounded-lg flex items-center justify-center">
+      <header className="sticky top-0 z-50 bg-surface/90 backdrop-blur-xl border-b border-border/60 shadow-sm shadow-black/[0.02]">
+        <div className="max-w-2xl mx-auto px-5 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
               <svg
                 className="w-5 h-5 text-white"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
                 strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M13 10V3L4 14h7v7l9-11h-7z"
-                />
+                <path d="M13 10V3L4 14h7v7l9-11h-7z" />
               </svg>
             </div>
             <div>
-              <h1 className="text-sm font-bold text-foreground leading-none">
-                初案件獲得サポート
+              <h1 className="text-base font-bold text-foreground tracking-tight">
+                案件獲得サポート
               </h1>
-              <p className="text-[10px] text-muted">by リモラボ</p>
+              <p className="text-[11px] text-muted mt-0.5">by リモラボ</p>
             </div>
           </div>
           {step > 1 && (
             <button
               onClick={handleStartOver}
-              className="text-xs text-muted hover:text-primary transition-colors"
+              className="text-xs text-muted hover:text-primary transition-colors duration-200 font-medium"
             >
               最初からやり直す
             </button>
@@ -203,12 +202,12 @@ export default function Home() {
       </header>
 
       {/* Main */}
-      <main className="max-w-2xl mx-auto px-4 py-6">
+      <main className="max-w-2xl mx-auto px-5 py-8">
         <StepIndicator currentStep={step} />
 
         {/* Error */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 animate-fade-in">
+          <div className="mb-6 p-4 bg-red-50/90 border border-red-200/80 rounded-2xl text-sm text-red-700 animate-fade-in">
             <p className="font-bold mb-1">エラーが発生しました</p>
             <p>{error}</p>
             <button
@@ -254,7 +253,7 @@ export default function Home() {
             </p>
             <button
               onClick={handleStartOver}
-              className="mt-4 px-6 py-2.5 rounded-xl bg-gradient-to-r from-primary to-primary-dark text-white text-sm font-bold hover:shadow-md transition-all"
+              className="mt-4 px-6 py-3 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-light transition-all duration-200 shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/25 hover:-translate-y-0.5"
             >
               スキルを変えて再検索
             </button>
@@ -283,8 +282,8 @@ export default function Home() {
       </main>
 
       {/* Footer */}
-      <footer className="text-center py-8 text-xs text-muted">
-        <p>Powered by リモラボ × Gemini AI</p>
+      <footer className="text-center py-12 text-xs text-muted/80">
+        <p className="tracking-wide">Powered by リモラボ × Gemini AI</p>
       </footer>
     </div>
   );

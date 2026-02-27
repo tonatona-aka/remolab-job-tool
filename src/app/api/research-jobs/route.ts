@@ -3,6 +3,7 @@ import { generateWithSearch, generateText, extractJSON } from "@/lib/gemini";
 import type { UserProfile } from "@/lib/gemini";
 import { REPORT_CONTEXT, SUSPICIOUS_JOB_CRITERIA } from "@/lib/reportData";
 import type { JobListing } from "@/lib/reportData";
+import { generateSiteLinks } from "@/lib/jobSites";
 
 const TODAY = new Date().toLocaleDateString("ja-JP", {
   year: "numeric",
@@ -228,18 +229,19 @@ function extractCoconalaInfo(html: string): Partial<ScrapedJob> {
 }
 
 async function fetchAndScrape(url: string): Promise<ScrapedJob | null> {
+  const normalized = normalizeJobUrl(url);
   const validPatterns = [
     /^https:\/\/crowdworks\.jp\/public\/jobs\/\d+/,
-    /^https:\/\/www\.lancers\.jp\/work\/detail\/\d+/,
+    /^https:\/\/(?:www\.)?lancers\.jp\/work\/detail\/\d+/,
     /^https:\/\/coconala\.com\/requests\/\d+/,
     /^https:\/\/coconala\.com\/services\/\d+/,
   ];
-  if (!url || !validPatterns.some((p) => p.test(url))) return null;
+  if (!normalized || !validPatterns.some((p) => p.test(normalized))) return null;
 
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
-    const res = await fetch(url, {
+    const res = await fetch(normalized, {
       headers: FETCH_HEADERS,
       signal: controller.signal,
       redirect: "follow",
@@ -254,7 +256,7 @@ async function fetchAndScrape(url: string): Promise<ScrapedJob | null> {
     const title = extractTitle(html);
     if (!title || title.includes("閲覧制限")) return null;
 
-    const platform = detectPlatform(url);
+    const platform = detectPlatform(normalized);
 
     let platformInfo: Partial<ScrapedJob> = {};
     if (platform === "クラウドワークス") {
@@ -266,7 +268,7 @@ async function fetchAndScrape(url: string): Promise<ScrapedJob | null> {
     }
 
     return {
-      url,
+      url: normalized,
       title,
       platform,
       price: platformInfo.price || "",
@@ -380,10 +382,20 @@ async function scrapeCoconalaSearch(keywords: string[]): Promise<string[]> {
   return urls;
 }
 
+/** 案件URLを正規化（lancers.jp→www付き、末尾スラッシュ除去など） */
+function normalizeJobUrl(url: string): string {
+  let u = url.trim().split("?")[0].replace(/\/+$/, "");
+  if (u.includes("lancers.jp") && !u.includes("www.")) {
+    u = u.replace("https://lancers.jp", "https://www.lancers.jp");
+  }
+  return u;
+}
+
 function extractUrlsFromResponse(text: string): string[] {
   const urlPattern =
-    /https:\/\/(?:crowdworks\.jp\/public\/jobs\/\d+|www\.lancers\.jp\/work\/detail\/\d+|coconala\.com\/(?:requests|services)\/\d+)/g;
-  return [...new Set(text.match(urlPattern) || [])];
+    /https:\/\/(?:(?:www\.)?lancers\.jp\/work\/detail\/\d+|crowdworks\.jp\/public\/jobs\/\d+|coconala\.com\/(?:requests|services)\/\d+)[^\s"'\)\]>]*/gi;
+  const matches = text.match(urlPattern) || [];
+  return [...new Set(matches.map((m) => normalizeJobUrl(m)))];
 }
 
 function parseUrlData(data: unknown, rawText: string): string[] {
@@ -406,13 +418,15 @@ function parseUrlData(data: unknown, rawText: string): string[] {
     urls = extractUrlsFromResponse(rawText);
   }
 
-  return urls.filter(
-    (u) =>
-      u.startsWith("https://") &&
-      !u.includes("search?") &&
-      !u.includes("keyword=") &&
-      !u.includes("q=")
-  );
+  return urls
+    .map(normalizeJobUrl)
+    .filter(
+      (u) =>
+        u.startsWith("https://") &&
+        !u.includes("search?") &&
+        !u.includes("keyword=") &&
+        !u.includes("q=")
+    );
 }
 
 function simplifySkill(skill: string): string {
@@ -453,47 +467,61 @@ export async function POST(req: NextRequest) {
     const needCW = crowdWorksUrls.length < 3;
     const needLancers = lancersUrls.length < 3;
 
+    async function runAiSearch(prompt: string): Promise<string[]> {
+      let searchResult: string;
+      try {
+        searchResult = await generateWithSearch(prompt);
+      } catch {
+        console.log("  generateWithSearch failed, trying generateText fallback...");
+        try {
+          searchResult = await generateText(
+            `「${mainSkill}」で募集中の案件URLを5件以上、以下の形式で列挙してください。実在するURL形式の例のみ出力。JSON: {"urls":["https://crowdworks.jp/public/jobs/12345","https://www.lancers.jp/work/detail/12345",...]}`
+          );
+        } catch (fallbackErr) {
+          console.log(`  generateText fallback failed: ${fallbackErr instanceof Error ? fallbackErr.message : "unknown"}`);
+          return [];
+        }
+      }
+      let parsed: string[] = [];
+      try {
+        const data = extractJSON(searchResult);
+        parsed = parseUrlData(data, searchResult);
+      } catch {
+        parsed = extractUrlsFromResponse(searchResult);
+      }
+      return parsed;
+    }
+
     if (needCW || needLancers) {
       const missingSites: string[] = [];
-      if (needCW) missingSites.push("クラウドワークス (site:crowdworks.jp/public/jobs)");
-      if (needLancers) missingSites.push("ランサーズ (site:www.lancers.jp/work/detail)");
+      if (needCW) missingSites.push("クラウドワークス");
+      if (needLancers) missingSites.push("ランサーズ");
 
       console.log(`STEP 1b: AI search for ${missingSites.join(", ")}...`);
-      try {
-        const searchPrompt = `Google検索を使って、以下のサイトで今募集中の「${mainSkill}」関連の案件ページURLをできるだけ多く探してください。
+      const searchPrompt = `Google検索で「${mainSkill}」関連の案件ページURLを探し、以下2形式のURLのみをJSONのurls配列で出力してください。検索結果ページ・一覧ページのURLは含めないでください。
 
-対象サイト:
-${needCW ? `- クラウドワークス: 検索クエリ「site:crowdworks.jp/public/jobs ${mainSkill}」「site:crowdworks.jp/public/jobs ${searchKeywords[1] || mainSkill} 初心者」` : ""}
-${needLancers ? `- ランサーズ: 検索クエリ「site:www.lancers.jp/work/detail ${mainSkill}」「site:www.lancers.jp/work/detail ${searchKeywords[1] || mainSkill}」` : ""}
+形式例:
+- https://crowdworks.jp/public/jobs/12622468
+- https://www.lancers.jp/work/detail/12345678
 
-URLの形式:
-- https://crowdworks.jp/public/jobs/数字
-- https://www.lancers.jp/work/detail/数字
-検索結果ページやカテゴリページのURLは絶対に含めないでください。
-個別の案件ページURLのみ出力してください。
+必ず {"urls":["URL1","URL2",...]} の形式で出力。`;
 
-JSON形式で出力: {"urls":["URL1","URL2",...]}`;
+      let parsed = await runAiSearch(searchPrompt);
+      const aiCW0 = parsed.filter((u) => u.includes("crowdworks.jp"));
+      const aiL0 = parsed.filter((u) => u.includes("lancers.jp"));
 
-        const searchResult = await generateWithSearch(searchPrompt);
-        console.log(`  AI response length: ${searchResult.length} chars`);
-
-        let parsed: string[] = [];
-        try {
-          const data = extractJSON(searchResult);
-          parsed = parseUrlData(data, searchResult);
-        } catch {
-          parsed = extractUrlsFromResponse(searchResult);
-        }
-
-        const aiCW = parsed.filter(u => u.includes("crowdworks.jp"));
-        const aiLancers = parsed.filter(u => u.includes("lancers.jp"));
-        console.log(`  AI found: CrowdWorks ${aiCW.length}, Lancers ${aiLancers.length}`);
-
-        if (needCW) crowdWorksUrls.push(...aiCW);
-        if (needLancers) lancersUrls.push(...aiLancers);
-      } catch (err) {
-        console.log(`  AI search failed (non-critical): ${err instanceof Error ? err.message : "unknown"}`);
+      if ((needCW && aiCW0.length === 0) || (needLancers && aiL0.length === 0)) {
+        console.log("  AI returned 0 CW/Lancers URLs, retrying with simpler prompt...");
+        const retryPrompt = `${mainSkill} クラウドワークス ランサーズ 案件URLを5件、{"urls":["https://crowdworks.jp/public/jobs/数字","https://www.lancers.jp/work/detail/数字",...]}形式で出力`;
+        parsed = await runAiSearch(retryPrompt);
       }
+
+      const aiCW = parsed.filter((u) => u.includes("crowdworks.jp"));
+      const aiLancers = parsed.filter((u) => u.includes("lancers.jp"));
+      console.log(`  AI found: CrowdWorks ${aiCW.length}, Lancers ${aiLancers.length}`);
+
+      if (needCW) crowdWorksUrls.push(...aiCW);
+      if (needLancers) lancersUrls.push(...aiLancers);
     }
 
     const maxCW = Math.min(crowdWorksUrls.length, 10);
@@ -681,7 +709,7 @@ ${jobSummaries}
     const isStubJob = (j: ScrapedJob) =>
       j.description.includes("サーバーからページを取得できません");
 
-    const jobs: JobListing[] = scrapedJobs.map((scraped, i) => {
+    let jobs: JobListing[] = scrapedJobs.map((scraped, i) => {
       const evaluation = evaluations.find((e) => e.index === i + 1) || {
         priceEvaluation: "適正",
         jobType: scraped.platform,
@@ -719,6 +747,57 @@ ${jobSummaries}
         clientInfo: scraped.clientInfo,
       };
     });
+
+    // 検索リンクフォールバック: CW・ランサーズが0件のとき検索ページへのリンクを追加
+    const hasCW = jobs.some((j) => j.platform === "クラウドワークス");
+    const hasLancers = jobs.some((j) => j.platform === "ランサーズ");
+    if (!hasCW || !hasLancers) {
+      const siteLinks = generateSiteLinks(skills);
+      const baseId = jobs.length + 1;
+      const linkJobs: JobListing[] = [];
+      if (!hasCW) {
+        const cw = siteLinks.find((s) => s.name === "CrowdWorks");
+        if (cw) {
+          linkJobs.push({
+            id: String(baseId),
+            title: `クラウドワークスで「${mainSkill}」を検索`,
+            platform: "クラウドワークス",
+            url: cw.url,
+            price: "-",
+            priceEvaluation: "適正",
+            jobType: mainSkill,
+            description: "こちらから案件を検索できます",
+            beginnerRating: 3,
+            comment: "リンク先で詳細を確認してください",
+            requirements: "",
+            clientInfo: "",
+          });
+        }
+      }
+      if (!hasLancers) {
+        const lancers = siteLinks.find((s) => s.name === "Lancers");
+        if (lancers) {
+          linkJobs.push({
+            id: String(baseId + linkJobs.length),
+            title: `ランサーズで「${mainSkill}」を検索`,
+            platform: "ランサーズ",
+            url: lancers.url,
+            price: "-",
+            priceEvaluation: "適正",
+            jobType: mainSkill,
+            description: "こちらから案件を検索できます",
+            beginnerRating: 3,
+            comment: "リンク先で詳細を確認してください",
+            requirements: "",
+            clientInfo: "",
+          });
+        }
+      }
+      if (linkJobs.length > 0) {
+        jobs = [...linkJobs, ...jobs];
+        console.log(`STEP 3.5: Added ${linkJobs.length} search link(s) for CW/Lancers`);
+      }
+    }
 
     const MIN_RATING = 3;
     const filteredJobs = jobs.filter((job) => job.beginnerRating >= MIN_RATING);

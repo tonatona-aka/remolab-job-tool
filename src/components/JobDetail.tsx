@@ -33,7 +33,7 @@ export default function JobDetail({ job, onConfirm, onBack }: JobDetailProps) {
 
       {/* Selected Job Card */}
       <div className="bg-surface rounded-2xl border-2 border-primary/20 overflow-hidden shadow-sm">
-        <div className="bg-gradient-to-r from-primary/5 to-accent/5 px-5 py-3 flex items-center gap-2">
+        <div className="bg-primary/[0.06] px-5 py-3 flex items-center gap-2 border-b border-border-light">
           <span
             className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white"
             style={{ backgroundColor: platformColor }}
@@ -52,22 +52,22 @@ export default function JobDetail({ job, onConfirm, onBack }: JobDetailProps) {
           </p>
 
           <div className="grid grid-cols-2 gap-3 mb-4">
-            <div className="bg-gray-50 rounded-xl p-3">
+            <div className="bg-background rounded-xl p-3 border border-border/50">
               <p className="text-[10px] text-muted mb-0.5">報酬</p>
               <p className="text-sm font-bold text-foreground">{job.price}</p>
             </div>
-            <div className="bg-gray-50 rounded-xl p-3">
+            <div className="bg-background rounded-xl p-3 border border-border/50">
               <p className="text-[10px] text-muted mb-0.5">業務タイプ</p>
               <p className="text-sm font-bold text-foreground">{job.jobType}</p>
             </div>
             {job.requirements && (
-              <div className="bg-gray-50 rounded-xl p-3 col-span-2">
+              <div className="bg-background rounded-xl p-3 col-span-2 border border-border/50">
                 <p className="text-[10px] text-muted mb-0.5">必要スキル・条件</p>
                 <p className="text-sm text-foreground">{job.requirements}</p>
               </div>
             )}
             {job.clientInfo && (
-              <div className="bg-gray-50 rounded-xl p-3 col-span-2">
+              <div className="bg-background rounded-xl p-3 col-span-2 border border-border/50">
                 <p className="text-[10px] text-muted mb-0.5">クライアント情報</p>
                 <p className="text-sm text-foreground">{job.clientInfo}</p>
               </div>
@@ -91,7 +91,7 @@ export default function JobDetail({ job, onConfirm, onBack }: JobDetailProps) {
       </div>
 
       {/* Coach Message */}
-      <div className="bg-gradient-to-r from-primary/5 to-accent/5 rounded-2xl border border-primary/10 p-5">
+      <div className="bg-primary/[0.04] rounded-2xl border border-primary/10 p-5">
         <p className="text-sm font-bold text-foreground mb-1">
           コーチからのコメント
         </p>
@@ -103,7 +103,7 @@ export default function JobDetail({ job, onConfirm, onBack }: JobDetailProps) {
       {/* Confirm Button */}
       <button
         onClick={onConfirm}
-        className="w-full py-4 rounded-2xl bg-gradient-to-r from-primary to-primary-dark text-white font-bold text-lg hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300"
+        className="w-full py-4 rounded-2xl bg-primary text-white font-bold text-lg hover:bg-primary-light shadow-lg shadow-primary/20 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
       >
         この案件への応募準備を始める →
       </button>

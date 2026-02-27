@@ -15,6 +15,8 @@ interface ExportRequest {
   job: JobListing;
   support: ApplySupport;
   userName: string;
+  /** リサーチで出てきた案件一覧（案件名・リンクのみでドキュメントに記載） */
+  allJobs?: { title: string; url: string }[];
 }
 
 function createGradientLine(): Buffer {
@@ -196,7 +198,7 @@ function checkbox(text: string) {
 
 export async function POST(request: Request) {
   try {
-    const { job, support, userName }: ExportRequest = await request.json();
+    const { job, support, userName, allJobs = [] }: ExportRequest = await request.json();
     const gradientPng = createGradientLine();
 
     const doc = new Document({
@@ -264,7 +266,48 @@ export async function POST(request: Request) {
 
             thinDivider(),
 
-            // Job Info
+            // Research results list (all jobs from search)
+            ...(allJobs.length > 0
+              ? [
+                  sectionHeading("リサーチで出てきた案件一覧"),
+                  body("案件名とリンクです。気になる案件はリンクから詳細を確認できます。", { color: "646563" }),
+                  body(""),
+                  ...allJobs.flatMap((j, i) => [
+                    new Paragraph({
+                      spacing: { after: 80 },
+                      indent: { left: 360 },
+                      children: [
+                        new TextRun({
+                          text: `${i + 1}. ${stripBold(j.title)}`,
+                          font: "Yu Gothic",
+                          size: 20,
+                          color: "202020",
+                        }),
+                      ],
+                    }),
+                    ...(j.url
+                      ? [
+                          new Paragraph({
+                            spacing: { after: 60 },
+                            indent: { left: 720 },
+                            children: [
+                              new TextRun({
+                                text: j.url,
+                                font: "Yu Gothic",
+                                size: 18,
+                                color: "4e78b4",
+                                underline: { type: "single" },
+                              }),
+                            ],
+                          }),
+                        ]
+                      : []),
+                  ]),
+                  thinDivider(),
+                ]
+              : []),
+
+            // Job Info (selected job)
             sectionHeading("応募する案件"),
             body(""),
             labelValue("案件名", job.title),
@@ -303,8 +346,23 @@ export async function POST(request: Request) {
             // Chat Tips
             sectionHeading("チャットのコツ"),
 
-            subHeading("最初のメッセージ例"),
-            ...support.chatTips.firstMessage.split("\n").map((line) =>
+            subHeading("応募時に送るチャット"),
+            ...support.chatTips.messageOnApply.split("\n").map((line) =>
+              body(line, { indent: true })
+            ),
+
+            subHeading("案件に関して質問がある時のチャット"),
+            ...support.chatTips.messageOnQuestion.split("\n").map((line) =>
+              body(line, { indent: true })
+            ),
+
+            subHeading("面談直後に送るチャット"),
+            ...support.chatTips.messageAfterInterview.split("\n").map((line) =>
+              body(line, { indent: true })
+            ),
+
+            subHeading("採用決まった時に送るチャット"),
+            ...support.chatTips.messageOnHired.split("\n").map((line) =>
               body(line, { indent: true })
             ),
 

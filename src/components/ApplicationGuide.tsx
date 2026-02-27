@@ -62,21 +62,21 @@ export default function ApplicationGuide({ support, job, userName, onDownload, d
         </div>
         <p className="text-xs text-muted leading-relaxed mb-2">{job.description}</p>
         {job.url && (
-          <a href={job.url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-blue-600 hover:underline break-all">
+          <a href={job.url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-primary hover:underline break-all">
             {job.url}
           </a>
         )}
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-gray-100 p-1 rounded-xl overflow-x-auto">
+      <div className="flex gap-1 bg-border/40 p-1 rounded-xl overflow-x-auto">
         {TABS.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={`flex-1 py-2.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap px-2 ${
               activeTab === tab.id
-                ? "bg-surface text-primary shadow-sm"
+                ? "bg-surface text-primary shadow-sm border border-border-light"
                 : "text-muted hover:text-foreground"
             }`}
           >
@@ -96,7 +96,7 @@ export default function ApplicationGuide({ support, job, userName, onDownload, d
             </h3>
             <div className="space-y-2">
               {support.motivationPoints.map((point, i) => (
-                <div key={i} className="flex items-start gap-3 p-3 bg-surface rounded-xl border border-gray-100">
+                <div key={i} className="flex items-start gap-3 p-3 bg-surface rounded-xl border border-border-light">
                   <span className="w-5 h-5 bg-primary text-white rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
                     {i + 1}
                   </span>
@@ -121,7 +121,7 @@ export default function ApplicationGuide({ support, job, userName, onDownload, d
                 {copiedId === "app-msg" ? "コピー済み ✓" : "コピー"}
               </button>
             </div>
-            <div className="bg-surface rounded-2xl border border-gray-100 p-5">
+            <div className="bg-surface rounded-2xl border border-border-light p-5">
               <p className="text-sm leading-relaxed text-foreground whitespace-pre-wrap">
                 {support.applicationMessage}
               </p>
@@ -151,29 +151,31 @@ export default function ApplicationGuide({ support, job, userName, onDownload, d
       {/* Tab: Chat Tips */}
       {activeTab === "chat" && (
         <div className="space-y-5">
-          {/* First Message */}
-          <section>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-bold text-foreground">
-                採用後の最初のメッセージ
-              </h3>
-              <button
-                onClick={() => handleCopy("first-msg", support.chatTips.firstMessage)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
-                  copiedId === "first-msg"
-                    ? "bg-green-100 text-green-700"
-                    : "bg-primary/10 text-primary hover:bg-primary/20"
-                }`}
-              >
-                {copiedId === "first-msg" ? "コピー済み ✓" : "コピー"}
-              </button>
-            </div>
-            <div className="bg-surface rounded-2xl border border-gray-100 p-5">
-              <p className="text-sm leading-relaxed text-foreground whitespace-pre-wrap">
-                {support.chatTips.firstMessage}
-              </p>
-            </div>
-          </section>
+          {[
+            { id: "apply", label: "応募時に送るチャット", text: support.chatTips.messageOnApply },
+            { id: "question", label: "案件に関して質問がある時のチャット", text: support.chatTips.messageOnQuestion },
+            { id: "after-interview", label: "面談直後に送るチャット", text: support.chatTips.messageAfterInterview },
+            { id: "hired", label: "採用決まった時に送るチャット", text: support.chatTips.messageOnHired },
+          ].map(({ id, label, text }) => (
+            <section key={id}>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-bold text-foreground">{label}</h3>
+                <button
+                  onClick={() => handleCopy(id, text)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
+                    copiedId === id
+                      ? "bg-green-100 text-green-700"
+                      : "bg-primary/10 text-primary hover:bg-primary/20"
+                  }`}
+                >
+                  {copiedId === id ? "コピー済み ✓" : "コピー"}
+                </button>
+              </div>
+              <div className="bg-surface rounded-2xl border border-border-light p-5">
+                <p className="text-sm leading-relaxed text-foreground whitespace-pre-wrap">{text}</p>
+              </div>
+            </section>
+          ))}
 
           {/* Reply Tips */}
           <section className="bg-blue-50 rounded-xl p-4">
@@ -218,7 +220,7 @@ export default function ApplicationGuide({ support, job, userName, onDownload, d
             </h3>
             <div className="space-y-3">
               {support.interviewPrep.commonQuestions.map((qa, i) => (
-                <div key={i} className="bg-surface rounded-xl border border-gray-100 p-4">
+                <div key={i} className="bg-surface rounded-xl border border-border-light p-4">
                   <p className="text-sm font-bold text-accent mb-2">
                     Q. {qa.question}
                   </p>
@@ -237,7 +239,7 @@ export default function ApplicationGuide({ support, job, userName, onDownload, d
             </h3>
             <div className="space-y-2">
               {support.interviewPrep.environmentCheck.map((item, i) => (
-                <label key={i} className="flex items-start gap-3 p-3 bg-surface rounded-xl border border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors">
+                <label key={i} className="flex items-start gap-3 p-3 bg-surface rounded-xl border border-border-light cursor-pointer hover:bg-background transition-colors">
                   <input type="checkbox" className="mt-0.5 w-4 h-4 rounded accent-primary" />
                   <span className="text-sm text-foreground leading-relaxed">{item}</span>
                 </label>
@@ -265,7 +267,7 @@ export default function ApplicationGuide({ support, job, userName, onDownload, d
       {/* Tab: Final Checklist */}
       {activeTab === "checklist" && (
         <div className="space-y-5">
-          <div className="bg-gradient-to-r from-primary/5 to-accent/5 rounded-2xl border border-primary/10 p-5 mb-4">
+          <div className="bg-primary/[0.04] rounded-2xl border border-primary/10 p-5 mb-4">
             <p className="text-sm font-bold text-foreground mb-1">
               あとはこれをやるだけ！
             </p>
@@ -276,7 +278,7 @@ export default function ApplicationGuide({ support, job, userName, onDownload, d
 
           <div className="space-y-2">
             {support.finalChecklist.map((item, i) => (
-              <label key={i} className="flex items-start gap-3 p-4 bg-surface rounded-xl border border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors">
+              <label key={i} className="flex items-start gap-3 p-4 bg-surface rounded-xl border border-border-light cursor-pointer hover:bg-background transition-colors">
                 <input type="checkbox" className="mt-0.5 w-5 h-5 rounded accent-primary" />
                 <div>
                   <span className="text-sm font-bold text-foreground">STEP {i + 1}</span>
@@ -287,7 +289,7 @@ export default function ApplicationGuide({ support, job, userName, onDownload, d
           </div>
 
           {/* Completion */}
-          <div className="mt-6 p-6 bg-gradient-to-r from-primary/10 to-accent/10 rounded-2xl border border-primary/20 text-center">
+          <div className="mt-6 p-6 bg-primary/[0.06] rounded-2xl border border-primary/15 text-center">
             <p className="text-lg font-bold text-foreground mb-2">
               準備完了！あとは応募するだけ
             </p>
@@ -302,7 +304,7 @@ export default function ApplicationGuide({ support, job, userName, onDownload, d
                   href={job.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-primary to-primary-dark text-white font-bold hover:shadow-lg hover:shadow-primary/30 transition-all"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-primary text-white font-bold hover:bg-primary-light shadow-lg shadow-primary/20 hover:shadow-xl transition-all duration-200"
                 >
                   案件ページを開いて応募する
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
